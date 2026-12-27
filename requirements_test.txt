@@ -1,0 +1,4 @@
+pytest-homeassistant-custom-component==0.13.375
+ical==14.3.0
+evohome-async==2.1.0
+AIOSomecomfort==0.0.38

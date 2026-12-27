@@ -1,0 +1,16 @@
+{
+  "domain": "room_thermostat",
+  "name": "Room Thermostat",
+  "after_dependencies": ["evohome", "honeywell", "lyric"],
+  "codeowners": ["@Palce23"],
+  "config_flow": true,
+  "dependencies": ["calendar", "climate"],
+  "documentation": "https://github.com/Palce23/ha-room-thermostat",
+  "integration_type": "hub",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/Palce23/ha-room-thermostat/issues",
+  "loggers": ["ical"],
+  "requirements": ["ical>=9.0.0"],
+  "single_config_entry": true,
+  "version": "1.0.0"
+}

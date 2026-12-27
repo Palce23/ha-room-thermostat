@@ -1,0 +1,87 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Room Thermostat",
+        "description": "What is your heating/cooling switch set to right now? This must always match the real switch.",
+        "data": {
+          "season": "Season",
+          "account": "Thermostats"
+        }
+      },
+      "account": {
+        "title": "Honeywell account",
+        "description": "Use the login of your Honeywell Total Connect Comfort app. It is stored only in this Home Assistant.",
+        "data": {
+          "username": "Email",
+          "password": "Password"
+        }
+      },
+      "login": {
+        "title": "Honeywell account",
+        "description": "Enter the login of your Honeywell Total Connect Comfort app.",
+        "data": {
+          "username": "Email",
+          "password": "Password"
+        }
+      },
+      "rooms": {
+        "title": "Rooms",
+        "description": "Choose the thermostats to control. Each becomes a room; you can add, rename or remove rooms later. Control starts as soon as you submit.",
+        "data": {
+          "thermostats": "Thermostats"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Honeywell did not accept this email or password.",
+      "cannot_connect": "Honeywell could not be reached. Too many sign-ins can also cause this; wait a few minutes and try again."
+    },
+    "abort": {
+      "login_saved": "Login saved. Restart Home Assistant if the thermostats are already connected.",
+      "login_elsewhere": "This Honeywell login is kept by another integration. Change it there."
+    }
+  },
+  "config_subentries": {
+    "room": {
+      "initiate_flow": {
+        "user": "Add room",
+        "reconfigure": "Change room"
+      },
+      "entry_type": "Room",
+      "step": {
+        "user": {
+          "title": "Room",
+          "description": "Choose the thermostat this room uses.",
+          "data": {
+            "name": "Room name",
+            "thermostat": "Thermostat"
+          }
+        },
+        "reconfigure": {
+          "title": "Room",
+          "description": "Choose the thermostat this room uses.",
+          "data": {
+            "name": "Room name",
+            "thermostat": "Thermostat"
+          }
+        }
+      },
+      "error": {
+        "already_used": "Another room already uses this thermostat."
+      },
+      "abort": {
+        "reconfigure_successful": "Room updated."
+      }
+    }
+  },
+  "selector": {
+    "account": {
+      "options": {
+        "europe": "Honeywell Total Connect Comfort / evohome (Europe)",
+        "us": "Honeywell Total Connect Comfort (US)",
+        "existing": "Already in Home Assistant (including Lyric)"
+      }
+    }
+  }
+}
