@@ -6,6 +6,7 @@ from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from typing import Any
 
+from ical.calendar import Calendar
 from ical.event import Event
 from ical.exceptions import CalendarParseError
 from ical.store import EventStore, EventStoreError
@@ -17,14 +18,15 @@ from homeassistant.components.calendar import (
     CalendarEvent,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import SeasonsConfigEntry
-from .const import CALENDARS
+from .const import CAL_HOLIDAY, CALENDARS
 from .controller import Room
 from .entity import RoomEntity
+from .week import DAYS, build_week
 
 
 async def async_setup_entry(
@@ -89,12 +91,39 @@ class RoomCalendarEntity(RoomEntity, CalendarEntity):
         async with self._calendar.lock:
             return await hass.async_add_executor_job(in_range)
 
-    async def _async_edit(self, edit: Callable[[EventStore], Any]) -> None:
+    def _check_limit(self, old: Calendar, new: Calendar, event: Event) -> None:
+        """Refuse an edit that gives a day more changes than Honeywell can store."""
+        temps, limit = self.room.temps, self.room.honeywell.limit
+        comfort, economy = temps[f"{self._key}_comfort"], temps[f"{self._key}_economy"]
+        today = dt_util.now().date()
+        start = event.start.date() if isinstance(event.start, datetime) else event.start
+        for first in sorted({today, max(today, start)}):
+            before = build_week(old, first, comfort, economy)
+            after = build_week(new, first, comfort, economy)
+            for name, was, now in zip(DAYS, before, after, strict=True):
+                # A day already over the limit may still be improved step by step.
+                if len(now) > max(limit, len(was)):
+                    raise ServiceValidationError(
+                        f"{name} would have {len(now)} temperature changes, and Honeywell"
+                        f" allows {limit} a day. Nothing was changed. Remove or join"
+                        " periods on that day first."
+                    )
+
+    async def _async_edit(
+        self, edit: Callable[[EventStore], Any], event: Event | None = None
+    ) -> None:
+        def edited() -> Calendar:
+            # Work on a copy, so that a refused edit leaves nothing behind.
+            old = self._calendar.calendar
+            new = old.model_copy(deep=True)
+            edit(EventStore(new))
+            if event and self._key != CAL_HOLIDAY:
+                self._check_limit(old, new, event)
+            return new
+
         async with self._calendar.lock:
             try:
-                await self.hass.async_add_executor_job(
-                    lambda: edit(EventStore(self._calendar.calendar))
-                )
+                self._calendar.calendar = await self.hass.async_add_executor_job(edited)
             except EventStoreError as err:
                 raise HomeAssistantError(f"Could not change the calendar: {err}") from err
         await self.room.async_calendar_changed(self._key)
@@ -103,7 +132,7 @@ class RoomCalendarEntity(RoomEntity, CalendarEntity):
     async def async_create_event(self, **kwargs: Any) -> None:
         """Add an event."""
         event = _from_ha(kwargs)
-        await self._async_edit(lambda store: store.add(event))
+        await self._async_edit(lambda store: store.add(event), event)
 
     async def async_delete_event(
         self,
@@ -135,7 +164,8 @@ class RoomCalendarEntity(RoomEntity, CalendarEntity):
                 new,
                 recurrence_id=recurrence_id,
                 recurrence_range=_range(recurrence_range),
-            )
+            ),
+            new,
         )
 
 

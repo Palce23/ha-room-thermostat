@@ -6,14 +6,16 @@ from pathlib import Path
 import shutil
 
 from ical.calendar import Calendar
-from ical.types import Recur
-from ical.store import EventStore
 from ical.event import Event
+from ical.store import EventStore
+from ical.types import Recur
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 
+from custom_components.honeywell_tcc_seasons.const import DOMAIN
 from custom_components.honeywell_tcc_seasons.week import (
     build_week,
     fill_calendar,
@@ -170,11 +172,62 @@ async def test_upload_that_did_not_arrive(hass, cloud, kitchen, freezer):  # noq
     assert status(hass) == "Sent"
 
 
-async def test_too_many_changes(hass, kitchen, freezer):
-    count = len(kitchen())
+async def test_too_many_changes_are_refused(hass, kitchen, freezer):
+    """A day keeps to Honeywell's limit, like in the Honeywell app."""
+    room = next(iter(hass.config_entries.async_entries(DOMAIN)[0].runtime_data.rooms.values()))
+    calendar = room.calendars["winter"]
+    entity = hass.data["calendar"].get_entity("calendar.kitchen_winter_schedule")
     tomorrow = dt_util.now().date() + timedelta(days=1)
+    count = len(kitchen())
+    with pytest.raises(ServiceValidationError, match="Honeywell allows 6 a day"):
+        for hour in range(0, 8, 2):
+            before = calendar.dump()
+            await add(hass, "winter_schedule", "23", f"{tomorrow} 0{hour}:20:00", f"{tomorrow} 0{hour + 1}:00:00")
+    assert calendar.dump() == before
+    await tick(hass, freezer, 1)
+    assert len(kitchen()) == count + 1
+    assert max(len(day["switchpoints"]) for day in kitchen()[-1]) <= 6
+    assert status(hass) == "Sending"
+
+    # An edit is held to the same limit, and events can always be deleted.
+    await add(hass, "holidays", "Away", f"{tomorrow} 00:20:00", f"{tomorrow} 00:40:00")
+    later = tomorrow + timedelta(days=60)
+    with pytest.raises(ServiceValidationError):
+        for hour in range(10, 18, 2):
+            await add(hass, "winter_schedule", "23", f"{later} {hour}:10:00", f"{later} {hour}:20:00")
+    for event in list(calendar.calendar.events):
+        await entity.async_delete_event(event.uid)
+    assert not calendar.calendar.events
+
+
+async def test_edit_over_the_limit_is_refused(hass, kitchen):
+    room = next(iter(hass.config_entries.async_entries(DOMAIN)[0].runtime_data.rooms.values()))
+    entity = hass.data["calendar"].get_entity("calendar.kitchen_winter_schedule")
+    calendar = room.calendars["winter"]
+    for event in list(calendar.calendar.events):
+        await entity.async_delete_event(event.uid)
+    day = dt_util.now().date() + timedelta(days=1)
+    for hour in (10, 12, 14):
+        await add(hass, "winter_schedule", "23", f"{day} {hour}:00:00", f"{day} {hour + 1}:00:00")
+    await add(hass, "winter_schedule", "23", f"{day} 15:00:00", f"{day} 16:00:00")  # joins the last one
+    last = calendar.calendar.events[-1]
+    before = calendar.dump()
+    start = datetime.combine(day, datetime.min.time())
+    with pytest.raises(ServiceValidationError):
+        await entity.async_update_event(last.uid, {"summary": "18", "dtstart": start + timedelta(hours=17), "dtend": start + timedelta(hours=18)})
+    assert calendar.dump() == before
+
+
+async def test_a_day_over_the_limit_is_run_by_home_assistant(hass, kitchen, freezer):
+    """For days that grow without an edit of the calendar."""
+    room = next(iter(hass.config_entries.async_entries(DOMAIN)[0].runtime_data.rooms.values()))
+    count = len(kitchen())
+    start = datetime.combine(dt_util.now().date() + timedelta(days=1), datetime.min.time())
     for hour in range(0, 8, 2):
-        await add(hass, "winter_schedule", "23", f"{tomorrow} 0{hour}:20:00", f"{tomorrow} 0{hour + 1}:00:00")
+        EventStore(room.calendars["winter"].calendar).add(
+            Event(summary="23", start=start + timedelta(hours=hour, minutes=20), end=start + timedelta(hours=hour + 1))
+        )
+    await room.async_calendar_changed("winter")
     await tick(hass, freezer, 1)
     assert len(kitchen()) == count
     assert status(hass) == "Problem"

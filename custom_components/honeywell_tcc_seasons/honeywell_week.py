@@ -13,7 +13,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util, slugify
 
 from .const import SUMMER, WINTER
-from .week import Week, build_week, fill_calendar, from_honeywell, to_honeywell
+from .week import MAX_CHANGES, Week, build_week, fill_calendar, from_honeywell, to_honeywell
 
 if TYPE_CHECKING:
     from .controller import Room
@@ -47,6 +47,7 @@ class HoneywellWeek:
         data.setdefault("sent_at", None)
         self.problem: str | None = None
         self.supported = False
+        self.limit = MAX_CHANGES
         self._week: Week | None = None
         self._week_key: tuple[date, str] | None = None
         self._edited_at: datetime | None = None
@@ -90,6 +91,7 @@ class HoneywellWeek:
         self.supported = zone is not None
         if zone is None:
             return LIVE
+        self.limit = zone.schedule_capabilities.get("max_switchpoints_per_day", MAX_CHANGES)
         import evohomeasync2 as ec2  # noqa: PLC0415
 
         now = dt_util.utcnow()
@@ -106,11 +108,12 @@ class HoneywellWeek:
                     return WAIT
                 if waiting:
                     return LIVE
-                limit = zone.schedule_capabilities.get("max_switchpoints_per_day", 6)
-                if (most := max(len(day) for day in self._week)) > limit:
+                # Edits are refused above the limit, but changing the comfort or
+                # economy temperature can still split a day into more changes.
+                if (most := max(len(day) for day in self._week)) > self.limit:
                     self.problem = (
                         f"A day has {most} temperature changes and Honeywell allows"
-                        f" {limit}, so Home Assistant controls this room itself"
+                        f" {self.limit}, so Home Assistant controls this room itself"
                     )
                     return LIVE
                 await zone.set_schedule(to_honeywell(self._week))

@@ -30,9 +30,10 @@ are left alone.
 several edits go together), and changing Season. Honeywell has room for one week only, so edits to the other
 season are saved in Home Assistant and uploaded when you switch to it.
 
-Honeywell stores one repeating week, with at most 6 changes a day, in steps of 10 minutes and 0.5 °C. Times
-are rounded to fit. If a day has more changes, or an upload fails, Home Assistant controls that room
-directly until it is solved, so the wrong season's schedule is not used. The room's **Honeywell calendar**
+Honeywell stores one repeating week, with at most 6 temperature changes a day, in steps of 10 minutes and
+0.5 °C. The calendars keep to the same limit as the Honeywell app: an event that would give a day a seventh change
+is refused, with a message. Going back to the economy temperature after an event also counts as a change. Times are
+rounded to fit. If an upload fails, Home Assistant controls that room directly until it is solved, so the wrong season's schedule is not used. The room's **Honeywell calendar**
 sensor shows *Sent*, *Sending*, *Problem* or *Not supported*. Make changes in Home Assistant: schedule edits
 in the Honeywell app are not copied back, and the next upload replaces them.
 

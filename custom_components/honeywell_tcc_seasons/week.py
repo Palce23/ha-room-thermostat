@@ -14,6 +14,7 @@ from homeassistant.util import dt as dt_util
 
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 DAY = 24 * 60
+MAX_CHANGES = 6  # Honeywell's limit of temperature changes a day.
 STEP = 10  # Honeywell accepts times in steps of ten minutes.
 
 # Monday to Sunday; each day is a list of ["HH:MM", temperature].
