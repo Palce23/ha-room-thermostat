@@ -31,13 +31,13 @@ const STYLE = `
   .small .top { flex-wrap: wrap; gap: 8px 10px; height: 100%; align-content: space-between; }
   .small .temps { flex: 1 0 100%; display: flex; justify-content: space-between; align-items: baseline; }
   .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .modes button, .season { height: 40px; display: flex; align-items: center; justify-content: center; gap: 6px;
+  .medium .modes { grid-template-columns: repeat(3, 1fr) 40px; }
+  .modes button { height: 40px; display: flex; align-items: center; justify-content: center; gap: 6px;
     font-size: 13px; border-radius: 10px; --mdc-icon-size: 18px;
     background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
   .modes button[aria-pressed="true"] { font-weight: 500;
     background: color-mix(in srgb, var(--season) 24%, transparent); }
   .modes button[aria-pressed="true"] ha-icon { color: var(--season); }
-  .season { width: 100%; flex: none; }
   .week { display: grid; grid-template-columns: 34px 1fr; gap: 6px 8px; align-items: center; font-size: 12px; width: 100%; }
   .day { color: var(--secondary-text-color); }
   .day.today { color: var(--primary-text-color); font-weight: 600; }
@@ -189,11 +189,11 @@ class TccSeasonsCard extends HTMLElement {
         ...MODES.map(([option, symbolName]) => el("button", {
           "aria-pressed": String(option === mode),
           onclick: () => this._hass.callService("select", "select_option", { entity_id: found.mode, option }),
-        }, icon(symbolName), option))));
-    }
-    if (size === "medium") {
-      card.append(el("button", { class: "season", onclick: () => this._more(found.season) },
-        icon("mdi:sun-snowflake-variant"), `Season: ${season} (whole house)`));
+        }, icon(symbolName), option)),
+        size === "medium" ? el("button", {
+          title: `Season: ${season} (whole house)`, "aria-label": `Season: ${season} (whole house)`,
+          onclick: () => this._more(found.season),
+        }, icon("mdi:sun-snowflake-variant")) : null));
     }
     if (size === "large") card.append(this._week(found, planned), this._foot(found, season));
     root.append(card);
@@ -246,13 +246,13 @@ class TccSeasonsCard extends HTMLElement {
   }
 
   getCardSize() {
-    return { small: 2, medium: 3, large: 6 }[this._config.size];
+    return { small: 2, medium: 2, large: 6 }[this._config.size];
   }
 
   getGridOptions() {
     return {
       small: { columns: 6, rows: 2, min_columns: 4, min_rows: 2 },
-      medium: { columns: 12, rows: 3, min_columns: 9, min_rows: 3 },
+      medium: { columns: 12, rows: 2, min_columns: 9, min_rows: 2 },
       large: { columns: 12, rows: 6, min_columns: 9, min_rows: 6 },
     }[this._config.size];
   }
