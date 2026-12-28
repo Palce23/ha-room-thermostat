@@ -1,11 +1,14 @@
 """Tests for the calendar that is written to the Honeywell account."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 import json
 from pathlib import Path
 import shutil
 
 from ical.calendar import Calendar
+from ical.types import Recur
+from ical.store import EventStore
+from ical.event import Event
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
@@ -175,3 +178,21 @@ async def test_too_many_changes(hass, kitchen, freezer):
     await tick(hass, freezer, 1)
     assert len(kitchen()) == count
     assert status(hass) == "Problem"
+
+
+def test_a_different_temperature_for_each_period():
+    """Four periods in a day reach Honeywell as four temperatures."""
+    calendar = Calendar()
+    periods = ((24, 0, 10), (18, 10, 12), (24, 12, 18), (16, 18, 24))
+    for temperature, begin, end in periods:
+        day = datetime(2026, 1, 12)
+        EventStore(calendar).add(
+            Event(
+                summary=str(temperature),
+                start=day + timedelta(hours=begin),
+                end=day + timedelta(hours=end),
+                rrule=Recur.from_rrule("FREQ=DAILY"),
+            )
+        )
+    week = build_week(calendar, date(2026, 1, 12), 20, 17)
+    assert week == [[["00:00", 24.0], ["10:00", 18.0], ["12:00", 24.0], ["18:00", 16.0]]] * 7

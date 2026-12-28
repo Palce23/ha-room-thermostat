@@ -31,12 +31,13 @@ const STYLE = `
   .small .top { flex-wrap: wrap; gap: 8px 10px; height: 100%; align-content: space-between; }
   .small .temps { flex: 1 0 100%; display: flex; justify-content: space-between; align-items: baseline; }
   .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .modes button { height: 40px; display: flex; align-items: center; justify-content: center; gap: 6px;
+  .modes button, .season { height: 40px; display: flex; align-items: center; justify-content: center; gap: 6px;
     font-size: 13px; border-radius: 10px; --mdc-icon-size: 18px;
     background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
   .modes button[aria-pressed="true"] { font-weight: 500;
     background: color-mix(in srgb, var(--season) 24%, transparent); }
   .modes button[aria-pressed="true"] ha-icon { color: var(--season); }
+  .season { width: 100%; flex: none; }
   .week { display: grid; grid-template-columns: 34px 1fr; gap: 6px 8px; align-items: center; font-size: 12px; width: 100%; }
   .day { color: var(--secondary-text-color); }
   .day.today { color: var(--primary-text-color); font-weight: 600; }
@@ -44,7 +45,7 @@ const STYLE = `
     background: color-mix(in srgb, var(--primary-text-color) 7%, transparent); }
   .block { position: absolute; top: 0; bottom: 0; display: grid; place-items: center; overflow: hidden;
     font-size: 11px; border-radius: 4px; color: var(--primary-text-color);
-    background: color-mix(in srgb, var(--season) 45%, transparent); font-variant-numeric: tabular-nums; }
+    background: color-mix(in srgb, var(--season) var(--shade, 45%), transparent); font-variant-numeric: tabular-nums; }
   .line { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--primary-text-color); }
   .hours { grid-column: 2; display: flex; justify-content: space-between; font-size: 11px;
     color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
@@ -190,12 +191,26 @@ class TccSeasonsCard extends HTMLElement {
           onclick: () => this._hass.callService("select", "select_option", { entity_id: found.mode, option }),
         }, icon(symbolName), option))));
     }
+    if (size === "medium") {
+      card.append(el("button", { class: "season", onclick: () => this._more(found.season) },
+        icon("mdi:sun-snowflake-variant"), `Season: ${season} (whole house)`));
+    }
     if (size === "large") card.append(this._week(found, planned), this._foot(found, season));
     root.append(card);
   }
 
   _week(found, planned) {
     const week = el("button", { class: "week", "aria-label": "Open schedule", onclick: () => this._more(found.calendar) });
+    const degreesOf = (e) => Number(e.title ? e.title[1].replace(",", ".") : planned.attributes.comfort);
+    const all = (this._events ?? []).map(degreesOf);
+    const low = Math.min(...all);
+    const high = Math.max(...all);
+    /* The stronger the colour, the more heating (or cooling) that period asks for. */
+    const shade = (t) => {
+      if (high === low) return 45;
+      const part = (t - low) / (high - low);
+      return Math.round(22 + 38 * (planned.attributes.season === "Summer" ? 1 - part : part));
+    };
     for (let i = 0; i < 7; i++) {
       const start = midnight(i);
       const end = midnight(i + 1);
@@ -205,9 +220,10 @@ class TccSeasonsCard extends HTMLElement {
         if (e.end <= start || e.start >= end) continue;
         const from = Math.max(e.start, start) - start;
         const width = ((Math.min(e.end, end) - start - from) / length) * 100;
-        const degrees = e.title ? e.title[1].replace(",", ".") : planned.attributes.comfort;
-        bar.append(el("div", { class: "block", style: `left:${(from / length) * 100}%;width:${width}%` },
-          width > 9 ? this._temp(degrees) : ""));
+        const degrees = degreesOf(e);
+        const label = this._temp(degrees);
+        bar.append(el("div", { class: "block", style: `left:${(from / length) * 100}%;width:${width}%;--shade:${shade(degrees)}%`, title: label },
+          width > (label.length > 3 ? 9 : 7) ? label : ""));
       }
       if (i === 0) bar.append(el("div", { class: "line", style: `left:${((Date.now() - start) / length) * 100}%` }));
       week.append(el("div", { class: i ? "day" : "day today" },
@@ -230,13 +246,13 @@ class TccSeasonsCard extends HTMLElement {
   }
 
   getCardSize() {
-    return { small: 2, medium: 2, large: 6 }[this._config.size];
+    return { small: 2, medium: 3, large: 6 }[this._config.size];
   }
 
   getGridOptions() {
     return {
       small: { columns: 6, rows: 2, min_columns: 4, min_rows: 2 },
-      medium: { columns: 12, rows: 2, min_columns: 9, min_rows: 2 },
+      medium: { columns: 12, rows: 3, min_columns: 9, min_rows: 3 },
       large: { columns: 12, rows: 6, min_columns: 9, min_rows: 6 },
     }[this._config.size];
   }

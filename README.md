@@ -22,7 +22,8 @@ holiday dates and an Off mode.
 The first time, the schedule already in your Honeywell account is **copied into both the winter and the summer
 calendar**, and a backup is saved in `/config/honeywell_tcc_seasons_backup/`. The current season keeps your
 exact temperatures. The other season gets the same days and times, with its own comfort and economy
-temperatures, because winter temperatures would be far too cold for cooling. Calendars that already have events
+temperatures, because winter temperatures would be far too cold for cooling. If your days use several different
+temperatures, give the events of the other season their own numbers once. Calendars that already have events
 are left alone.
 
 **What triggers an upload:** editing the current season's calendar or temperatures (after about a minute, so that
@@ -88,6 +89,8 @@ Each room gets:
 - **Winter schedule** and **Summer schedule**: open Calendar in the sidebar and add events for the hours you
   want comfort temperature. Use *Repeat > Weekly* and pick the days. If the whole title is a number, such as
   `21.5`, that block uses that temperature. An empty calendar means the economy temperature all day.
+  Each period can have its own temperature. For 24° until 10:00, 18° until 12:00, 24° until 18:00 and 16°
+  until midnight, add four events titled `24`, `18`, `24` and `16`, each repeating weekly on the days you want.
 - **Holidays**: add an event for the dates you are away. The room follows it by itself while Mode is Schedule.
 - **Temperatures** for each season, on the room's device page.
 - **Planned temperature**: what the room is aiming for now.
@@ -105,8 +108,8 @@ is summer, grey is Off.
 | Size | Shows |
 |---|---|
 | Small | Room, mode, current and set temperature |
-| Medium | The same, plus Schedule / Holiday / Off buttons and when the current period ends |
-| Large | The same, plus the week's calendar, whether it reached Honeywell, and the season |
+| Medium | The same, plus Schedule / Holiday / Off buttons, a Season button and when the current period ends |
+| Large | The same, plus the week's calendar and whether it reached Honeywell |
 
 ![Small, medium and large cards in winter](images/winter.png)
 
@@ -114,7 +117,7 @@ is summer, grey is Off.
 
 To add one: open a dashboard > **Edit** > **Add card** > **Honeywell TCC seasons**. Choose the room (its *Mode*
 entity) and the size. If the card is not in the list after an update, reload the page or restart the app.
-After a button press, the set temperature takes about 10 seconds to catch up.
+Season is one setting for the whole house, on whichever room's card you change it. After a button press, the set temperature takes about 10 seconds to catch up.
 
 ```yaml
 type: custom:tcc-seasons-card
