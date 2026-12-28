@@ -13,8 +13,8 @@ const STYLE = `
   :host { display: block; height: 100%; }
   ha-card { height: 100%; box-sizing: border-box; padding: 12px; overflow: hidden;
     display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
-    --season: var(--deep-orange-color, #ff6f22); }
-  ha-card.summer { --season: var(--blue-color, #2196f3); }
+    --house: var(--deep-orange-color, #ff6f22); --season: var(--house); }
+  ha-card.summer { --house: var(--blue-color, #2196f3); }
   ha-card.off { --season: var(--state-inactive-color, #9e9e9e); }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0;
     cursor: pointer; text-align: start; }
@@ -38,6 +38,8 @@ const STYLE = `
   .modes button[aria-pressed="true"] { font-weight: 500;
     background: color-mix(in srgb, var(--season) 24%, transparent); }
   .modes button[aria-pressed="true"] ha-icon { color: var(--season); }
+  /* Shows the season even when the room is off, so it does not turn grey. */
+  .season ha-icon { color: var(--house); }
   .week { display: grid; grid-template-columns: 34px 1fr; gap: 6px 8px; align-items: center; font-size: 12px; width: 100%; }
   .day { color: var(--secondary-text-color); }
   .day.today { color: var(--primary-text-color); font-weight: 600; }
@@ -67,6 +69,7 @@ const el = (tag, props = {}, ...children) => {
   return node;
 };
 const icon = (name) => el("ha-icon", { icon: name });
+const seasonIcon = (season) => (season === "Summer" ? "mdi:snowflake" : "mdi:fire");
 const pad = (n) => String(n).padStart(2, "0");
 const midnight = (offset = 0) => {
   const day = new Date();
@@ -174,7 +177,7 @@ class TccSeasonsCard extends HTMLElement {
     if (until) sub += ` · until ${until}`;
     if (!reachable) sub = "Thermostat offline";
     const symbol = active === "Off" ? "mdi:power" : active === "Holiday" ? "mdi:bag-suitcase"
-      : season === "Summer" ? "mdi:snowflake" : "mdi:fire";
+      : seasonIcon(season);
 
     const card = el("ha-card", { class: `${size} ${season.toLowerCase()} ${active === "Off" ? "off" : ""}` },
       el("button", { class: "top", onclick: () => this._more(found.thermostat) },
@@ -191,9 +194,10 @@ class TccSeasonsCard extends HTMLElement {
           onclick: () => this._hass.callService("select", "select_option", { entity_id: found.mode, option }),
         }, icon(symbolName), option)),
         size === "medium" ? el("button", {
+          class: "season",
           title: `Season: ${season} (whole house)`, "aria-label": `Season: ${season} (whole house)`,
           onclick: () => this._more(found.season),
-        }, icon("mdi:sun-snowflake-variant")) : null));
+        }, icon(seasonIcon(season))) : null));
     }
     if (size === "large") card.append(this._week(found, planned), this._foot(found, season));
     root.append(card);
@@ -242,7 +246,7 @@ class TccSeasonsCard extends HTMLElement {
     const [symbol, text] = texts[status] ?? ["mdi:cloud-question", "Honeywell status unknown"];
     return el("div", { class: "foot" },
       el("button", { class: status === "Problem" ? "problem" : "", onclick: () => this._more(found.status) }, icon(symbol), text),
-      el("button", { onclick: () => this._more(found.season) }, icon("mdi:sun-snowflake-variant"), `Season: ${season}`));
+      el("button", { class: "season", onclick: () => this._more(found.season) }, icon(seasonIcon(season)), `Season: ${season}`));
   }
 
   getCardSize() {

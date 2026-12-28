@@ -186,7 +186,7 @@ is summer, grey is Off.
 | Size | Shows |
 |---|---|
 | Small | Room, mode, current and set temperature |
-| Medium | The same, plus Schedule / Holiday / Off buttons, a Season icon (sun and snowflake) and when the current period ends |
+| Medium | The same, plus Schedule / Holiday / Off buttons, a Season icon (orange flame in winter, blue snowflake in summer) and when the current period ends |
 | Large | The same, plus the week's calendar and whether it reached Honeywell |
 
 ![Small, medium and large cards in winter](images/winter.png)
