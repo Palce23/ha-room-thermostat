@@ -1,10 +1,10 @@
 {
   "domain": "honeywell_tcc_seasons",
   "name": "Honeywell TCC seasons",
-  "after_dependencies": ["evohome", "honeywell", "lyric"],
+  "after_dependencies": ["evohome", "frontend", "honeywell", "lyric"],
   "codeowners": ["@Palce23"],
   "config_flow": true,
-  "dependencies": ["calendar", "climate"],
+  "dependencies": ["calendar", "climate", "http"],
   "documentation": "https://github.com/Palce23/ha-room-thermostat",
   "integration_type": "hub",
   "iot_class": "calculated",
@@ -12,5 +12,5 @@
   "loggers": ["ical"],
   "requirements": ["ical>=9.0.0"],
   "single_config_entry": true,
-  "version": "1.2.0"
+  "version": "1.3.0"
 }

@@ -99,55 +99,27 @@ heating working.
 
 ## Dashboard
 
-Orange in winter, blue in summer. Copy per room and replace `bedroom` and the thermostat name.
+The room card comes with the integration, in three sizes. Orange with a flame is winter, blue with a snowflake
+is summer, grey is Off.
+
+| Size | Shows |
+|---|---|
+| Small | Room, mode, current and set temperature |
+| Medium | The same, plus Schedule / Holiday / Off buttons and when the current period ends |
+| Large | The same, plus the week's calendar, whether it reached Honeywell, and the season |
+
+![Small, medium and large cards in winter](images/winter.png)
+
+![The same cards in summer](images/summer.png)
+
+To add one: open a dashboard > **Edit** > **Add card** > **Honeywell TCC seasons**. Choose the room (its *Mode*
+entity) and the size. If the card is not in the list after an update, reload the page or restart the app.
+After a button press, the set temperature takes about 10 seconds to catch up.
 
 ```yaml
-type: vertical-stack
-cards:
-  - type: tile
-    entity: climate.bedroom
-    name: Bedroom - winter
-    icon: mdi:snowflake-thermometer
-    color: deep-orange
-    features:
-      - type: target-temperature
-    visibility:
-      - condition: state
-        entity: select.house_season
-        state: Winter
-  - type: tile
-    entity: climate.bedroom
-    name: Bedroom - summer
-    icon: mdi:sun-thermometer
-    color: blue
-    features:
-      - type: target-temperature
-    visibility:
-      - condition: state
-        entity: select.house_season
-        state: Summer
-  - type: entities
-    entities:
-      - select.bedroom_mode
-      - sensor.bedroom_planned_temperature
-      - sensor.bedroom_honeywell_calendar
-      - calendar.bedroom_holidays
-  - type: calendar
-    initial_view: listWeek
-    entities:
-      - calendar.bedroom_winter_schedule
-    visibility:
-      - condition: state
-        entity: select.house_season
-        state: Winter
-  - type: calendar
-    initial_view: listWeek
-    entities:
-      - calendar.bedroom_summer_schedule
-    visibility:
-      - condition: state
-        entity: select.house_season
-        state: Summer
+type: custom:tcc-seasons-card
+entity: select.bedroom_mode
+size: large   # small, medium or large
 ```
 
 ## Updates

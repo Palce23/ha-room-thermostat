@@ -8,6 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 
 from .account import CannotConnect, InvalidAuth, async_start_evohome
+from .card import async_register_card
 from .const import PLATFORMS
 from .controller import House
 
@@ -26,6 +27,7 @@ async def async_setup_entry(
         except CannotConnect as err:
             raise ConfigEntryNotReady(str(err)) from err
 
+    await async_register_card(hass)
     house = House(hass, entry)
     await house.async_load()
     entry.runtime_data = house

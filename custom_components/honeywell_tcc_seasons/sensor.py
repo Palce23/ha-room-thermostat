@@ -7,9 +7,11 @@ from typing import Any
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import SeasonsConfigEntry
+from .const import DOMAIN
 from .controller import Room
 from .entity import RoomEntity
 from .honeywell_week import PROBLEM, SENDING, SENT, UNSUPPORTED
@@ -44,7 +46,25 @@ class PlannedTemperature(RoomEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Show why."""
-        return {"active_mode": self.room.effective_mode, "season": self.room.house.season}
+        season = self.room.house.season
+        key = season.lower()
+        registry = er.async_get(self.hass)
+        entry_id = self.room.house.entry.entry_id
+
+        def own(domain: str, unique_id: str) -> str | None:
+            return registry.async_get_entity_id(domain, DOMAIN, unique_id)
+
+        return {
+            "active_mode": self.room.effective_mode,
+            "season": season,
+            "comfort": self.room.temps[f"{key}_comfort"],
+            "economy": self.room.temps[f"{key}_economy"],
+            # The dashboard card finds the room's other entities here.
+            "thermostat": self.room.thermostat,
+            "calendar": own("calendar", f"{self.room.id}_calendar_{key}"),
+            "status_entity": own("sensor", f"{self.room.id}_honeywell_calendar"),
+            "season_entity": own("select", f"{entry_id}_season"),
+        }
 
 
 class HoneywellCalendar(RoomEntity, SensorEntity):

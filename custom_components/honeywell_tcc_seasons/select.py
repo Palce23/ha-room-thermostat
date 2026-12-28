@@ -46,7 +46,7 @@ class SeasonSelect(SelectEntity):
     @property
     def icon(self) -> str:
         """Return an icon for the season."""
-        return "mdi:snowflake" if self._house.season == WINTER else "mdi:white-balance-sunny"
+        return "mdi:fire" if self._house.season == WINTER else "mdi:snowflake"
 
     async def async_select_option(self, option: str) -> None:
         """Change the season."""
