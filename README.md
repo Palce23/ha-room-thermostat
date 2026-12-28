@@ -2,9 +2,12 @@
 
 An independent project, not made or supported by Honeywell or Resideo.
 
-Keep a winter and a summer calendar for every room, and have the right one written into your Honeywell
-account when you change season, instead of typing the schedules in again every year. Each room also gets
-holiday dates and an Off mode.
+The Total Connect Comfort International app holds only one schedule per room. If your system heats in winter and
+cools in summer, you have to retype every room's schedule at each change of season.
+
+This integration keeps **both a winter and a summer calendar** for every room in Home Assistant. When you change
+season, it writes the right one into your Honeywell account for all rooms. Each room also gets holiday dates and an
+Off mode.
 
 [Install guide](#install-guide) · [How it works](#how-it-works) · [Use](#use) · [Dashboard](#dashboard)
 
