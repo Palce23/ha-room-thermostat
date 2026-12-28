@@ -19,9 +19,15 @@ holiday dates and an Off mode.
 | Total Connect Comfort / evohome (Europe) | Calendar is written to your account |
 | Total Connect Comfort (US), Lyric, others | Not possible through Home Assistant: it sends each temperature change itself, so it must stay on |
 
-The first time, the schedule already in your Honeywell account is **copied into the calendar of the current
-season**, and a backup is saved in `/config/honeywell_tcc_seasons_backup/`. The other season starts empty: fill it
-in before you switch.
+The first time, the schedule already in your Honeywell account is **copied into both the winter and the summer
+calendar**, and a backup is saved in `/config/honeywell_tcc_seasons_backup/`. The current season keeps your
+exact temperatures. The other season gets the same days and times, with its own comfort and economy
+temperatures, because winter temperatures would be far too cold for cooling. Calendars that already have events
+are left alone.
+
+**What triggers an upload:** editing the current season's calendar or temperatures (after about a minute, so that
+several edits go together), and changing Season. Honeywell has room for one week only, so edits to the other
+season are saved in Home Assistant and uploaded when you switch to it.
 
 Honeywell stores one repeating week, with at most 6 changes a day, in steps of 10 minutes and 0.5 °C. Times
 are rounded to fit. If a day has more changes, or an upload fails, Home Assistant controls that room

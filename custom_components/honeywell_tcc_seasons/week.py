@@ -103,10 +103,14 @@ def from_honeywell(schedule: list[dict[str, Any]]) -> Week:
     return week
 
 
-def fill_calendar(calendar: Calendar, week: Week, first: date) -> float | None:
+def fill_calendar(
+    calendar: Calendar, week: Week, first: date, *, summer: bool, title: str | None = None
+) -> float | None:
     """Add a downloaded week as weekly events; return its economy temperature.
 
-    The lowest temperature becomes the economy temperature, which needs no event.
+    The economy temperature needs no event: it is the lowest one in winter, and the
+    highest one in summer. With a title, only the times are copied, so the events use
+    the comfort temperature of the season they are copied to.
     """
     points = [
         (number * DAY + int(clock[:2]) * 60 + int(clock[3:]), _half(temperature))
@@ -115,7 +119,7 @@ def fill_calendar(calendar: Calendar, week: Week, first: date) -> float | None:
     ]
     if not points:
         return None
-    economy = min(temperature for _, temperature in points)
+    economy = (max if summer else min)(temperature for _, temperature in points)
     blocks: dict[tuple[int, int, float], list[int]] = {}
     for number in range(7):
         begin, end = number * DAY, (number + 1) * DAY
@@ -135,7 +139,7 @@ def fill_calendar(calendar: Calendar, week: Week, first: date) -> float | None:
         by_day = ",".join(DAYS[number][:2].upper() for number in days)
         store.add(
             Event(
-                summary=f"{temperature:g}",
+                summary=title or f"{temperature:g}",
                 start=midnight + timedelta(minutes=begin),
                 end=midnight + timedelta(minutes=end),
                 rrule=Recur.from_rrule(f"FREQ=WEEKLY;BYDAY={by_day}"),

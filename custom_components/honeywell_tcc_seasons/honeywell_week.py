@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
+from functools import partial
 import json
 import logging
 from pathlib import Path
@@ -11,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util, slugify
 
+from .const import SUMMER, WINTER
 from .week import Week, build_week, fill_calendar, from_honeywell, to_honeywell
 
 if TYPE_CHECKING:
@@ -39,7 +41,7 @@ class HoneywellWeek:
         """Initialize. Data is saved by the house."""
         self._room = room
         self._data = data
-        data.setdefault("copied", False)
+        data.setdefault("copied_both", False)
         data.setdefault("sent", None)
         data.setdefault("checked", False)
         data.setdefault("sent_at", None)
@@ -93,7 +95,7 @@ class HoneywellWeek:
         now = dt_util.utcnow()
         waiting = self._retry_at is not None and now < self._retry_at
         try:
-            if not self._data["copied"]:
+            if not self._data["copied_both"]:
                 if waiting:
                     return WAIT
                 await self._async_copy(zone)
@@ -127,7 +129,7 @@ class HoneywellWeek:
                     await self._room.house.async_save()
         except (ec2.EvohomeError, TimeoutError, KeyError, ValueError) as err:
             self._fail(f"Honeywell could not be updated: {err}", now)
-            if not self._data["copied"]:
+            if not self._data["copied_both"]:
                 return WAIT
             return FOLLOW if self._data["sent"] == self._week else LIVE
         if not waiting:
@@ -159,7 +161,7 @@ class HoneywellWeek:
         self._week_key = (today, season)
 
     async def _async_copy(self, zone: Any) -> None:
-        """Back up the existing Honeywell schedule and start the calendar from it."""
+        """Back up the existing Honeywell schedule and start both calendars from it."""
         import evohomeasync2 as ec2  # noqa: PLC0415
 
         # Named differently across versions of the library.
@@ -185,18 +187,25 @@ class HoneywellWeek:
             await hass.async_add_executor_job(back_up)
         except OSError as err:
             raise ValueError(f"the backup could not be saved: {err}") from err
-        season = room.house.season.lower()
-        calendar = room.calendars[season]
-        if schedule and not calendar.calendar.events:
+        current = room.house.season.lower()
+        for season in (WINTER.lower(), SUMMER.lower()) if schedule else ():
+            calendar = room.calendars[season]
             async with calendar.lock:
-                economy = await hass.async_add_executor_job(
+                if calendar.calendar.events:
+                    continue
+                # The other season gets the same times with its own temperatures.
+                fill = partial(
                     fill_calendar,
                     calendar.calendar,
                     from_honeywell(schedule),
                     dt_util.now().date(),
+                    summer=current == SUMMER.lower(),
+                    title=None if season == current else "Comfort",
                 )
-            if economy is not None:
+                economy = await hass.async_add_executor_job(fill)
+            if economy is not None and season == current:
                 room.temps[f"{season}_economy"] = economy
             await room.async_store_calendar(season)
-        self._data["copied"] = True
+        self._week_key = None
+        self._data["copied_both"] = True
         await room.house.async_save()

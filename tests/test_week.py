@@ -43,10 +43,21 @@ def test_copy_and_build_again():
         for day in ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
     ])
     calendar = Calendar()
-    assert fill_calendar(calendar, week, date(2026, 1, 14)) == 16
+    assert fill_calendar(calendar, week, date(2026, 1, 14), summer=False) == 16
     for offset in range(8):
         assert build_week(calendar, date(2026, 1, 14) + timedelta(days=offset), 20, 16) == week
     assert from_honeywell(to_honeywell(week)) == week
+
+
+def test_summer_schedule():
+    """In summer the highest temperature is the economy one."""
+    week = [[["08:00", 24.0], ["20:00", 27.0]] for _ in range(7)]
+    summer, winter = Calendar(), Calendar()
+    first = date(2026, 7, 15)
+    assert fill_calendar(summer, week, first, summer=True) == 27
+    assert build_week(summer, first, 24, 27) == week
+    fill_calendar(winter, week, first, summer=True, title="Comfort")
+    assert build_week(winter, first, 20, 16) == [[["08:00", 20], ["20:00", 16]] for _ in range(7)]
 
 
 async def tick(hass, freezer, minutes):
@@ -83,10 +94,27 @@ async def test_existing_schedule_is_copied_and_backed_up(hass, kitchen, clean_ba
     assert [(p["timeOfDay"], p["heatSetpoint"]) for p in kitchen()[-1][0]["switchpoints"]] == monday
 
 
+async def test_both_seasons_are_copied(hass, kitchen, freezer):
+    """Summer gets the winter times, with summer temperatures."""
+    winter = kitchen()[-1]
+    await select(hass, "house_season", "Summer")
+    summer = kitchen()[-1]
+    for cold, warm in zip(winter, summer, strict=True):
+        assert [p["timeOfDay"] for p in warm["switchpoints"]] == [p["timeOfDay"] for p in cold["switchpoints"]]
+        assert [p["heatSetpoint"] for p in warm["switchpoints"]] == [
+            27 if p["heatSetpoint"] == 16 else 24 for p in cold["switchpoints"]
+        ]
+    count = len(kitchen())
+    await hass.services.async_call("number", "set_value", {"entity_id": "number.kitchen_summer_comfort", "value": 23}, blocking=True)
+    await tick(hass, freezer, 1)
+    assert len(kitchen()) == count + 1
+    assert {p["heatSetpoint"] for day in kitchen()[-1] for p in day["switchpoints"]} == {23, 27}
+
+
 async def test_season_uploads_calendar_and_follows_it(hass, cloud, kitchen, freezer):  # noqa: F811
     first = len(kitchen())
     tomorrow = dt_util.now().date() + timedelta(days=1)
-    await add(hass, "summer_schedule", "Comfort", f"{tomorrow} 12:00:00", f"{tomorrow} 20:00:00")
+    await add(hass, "summer_schedule", "22", f"{tomorrow} 12:00:00", f"{tomorrow} 20:00:00")
     assert len(kitchen()) == first
     await tick(hass, freezer, 1)
     assert len(kitchen()) == first  # it is still winter
@@ -94,7 +122,8 @@ async def test_season_uploads_calendar_and_follows_it(hass, cloud, kitchen, free
     await select(hass, "house_season", "Summer")
     (week,) = kitchen()
     day = week[tomorrow.weekday()]
-    assert [(p["timeOfDay"], p["heatSetpoint"]) for p in day["switchpoints"]] == [("12:00:00", 24), ("20:00:00", 27)]
+    points = [(p["timeOfDay"], p["heatSetpoint"]) for p in day["switchpoints"]]
+    assert ("12:00:00", 22) in points and ("20:00:00", 27) in points
     assert not [url for url, _ in cloud.puts if "heatSetpoint" in url and "3432578" in url and _["setpointMode"] == "PermanentOverride"]
     assert status(hass) == "Sending"
     await tick(hass, freezer, 3)
