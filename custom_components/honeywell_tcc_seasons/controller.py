@@ -100,7 +100,7 @@ class House:
         self.device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name="House",
-            manufacturer="Room Thermostat",
+            manufacturer="Honeywell TCC seasons",
             entry_type=DeviceEntryType.SERVICE,
         )
 
@@ -183,7 +183,7 @@ class Room:
         self.device_info = DeviceInfo(
             identifiers={(DOMAIN, self.id)},
             name=self.name,
-            manufacturer="Room Thermostat",
+            manufacturer="Honeywell TCC seasons",
             entry_type=DeviceEntryType.SERVICE,
         )
 

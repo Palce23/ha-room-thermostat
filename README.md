@@ -1,4 +1,6 @@
-# Room Thermostat for Home Assistant
+# Honeywell TCC seasons for Home Assistant
+
+An independent project, not made or supported by Honeywell or Resideo.
 
 Keep a winter and a summer calendar for every room, and have the right one written into your Honeywell
 account when you change season, instead of typing the schedules in again every year. Each room also gets
@@ -18,7 +20,7 @@ holiday dates and an Off mode.
 | Total Connect Comfort (US), Lyric, others | Not possible through Home Assistant: it sends each temperature change itself, so it must stay on |
 
 The first time, the schedule already in your Honeywell account is **copied into the calendar of the current
-season**, and a backup is saved in `/config/room_thermostat_backup/`. The other season starts empty: fill it
+season**, and a backup is saved in `/config/honeywell_tcc_seasons_backup/`. The other season starts empty: fill it
 in before you switch.
 
 Honeywell stores one repeating week, with at most 6 changes a day, in steps of 10 minutes and 0.5 °C. Times
@@ -47,8 +49,8 @@ work the same way all year; only the calendar, the target temperatures and the l
 You need [HACS](https://hacs.xyz/docs/use/) and Home Assistant 2026.10 or newer, using °C.
 
 1. HACS > menu (three dots) > **Custom repositories**. Add `https://github.com/Palce23/ha-room-thermostat`, type **Integration**.
-2. Find **Room Thermostat** in HACS, download it, and restart Home Assistant.
-3. Settings > Devices & services > **Add integration** > Room Thermostat. Choose what the switch is set to now
+2. Find **Honeywell TCC seasons** in HACS, download it, and restart Home Assistant.
+3. Settings > Devices & services > **Add integration** > Honeywell TCC seasons. Choose what the switch is set to now
    and which Honeywell service you use, then sign in with your Honeywell app login. If the thermostats are
    already in Home Assistant, choose that instead and no login is needed.
 4. Pick the thermostats to control. Each becomes a room. Use **Add room** later for more.
@@ -62,7 +64,7 @@ Start with one room, check that it behaves, then add the others.
 
 It is stored in your Home Assistant, like the logins of other integrations, and is sent only to Honeywell.
 It is never part of this repository. Home Assistant asks again if Honeywell stops accepting it. To change it:
-Room Thermostat page > menu (three dots) > **Reconfigure**.
+Honeywell TCC seasons page > menu (three dots) > **Reconfigure**.
 
 - **Europe**: this starts Home Assistant's own evohome integration for you. If you have `evohome:` in
   `configuration.yaml`, that keeps working and is used instead.
@@ -148,18 +150,18 @@ New versions appear under Settings > Updates. To install them automatically, add
 (check the entity name in Developer tools > States). It restarts Home Assistant at 03:12 when there is an update.
 
 ```yaml
-alias: Update Room Thermostat
+alias: Update Honeywell TCC seasons
 triggers:
   - trigger: time
     at: "03:12:00"
 conditions:
   - condition: state
-    entity_id: update.room_thermostat_update
+    entity_id: update.honeywell_tcc_seasons_update
     state: "on"
 actions:
   - action: update.install
     target:
-      entity_id: update.room_thermostat_update
+      entity_id: update.honeywell_tcc_seasons_update
   - action: homeassistant.restart
 mode: single
 ```

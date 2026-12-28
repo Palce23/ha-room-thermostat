@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Room Thermostat",
+        "title": "Honeywell TCC seasons",
         "description": "What is your heating/cooling switch set to right now? This must always match the real switch.",
         "data": {
           "season": "Season",

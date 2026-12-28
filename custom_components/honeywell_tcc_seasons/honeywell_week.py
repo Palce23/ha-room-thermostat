@@ -173,7 +173,7 @@ class HoneywellWeek:
         room = self._room
         hass = room.hass
         path = Path(
-            hass.config.path("room_thermostat_backup", f"{slugify(zone.name)}_{zone.id}.json")
+            hass.config.path("honeywell_tcc_seasons_backup", f"{slugify(zone.name)}_{zone.id}.json")
         )
 
         def back_up() -> None:

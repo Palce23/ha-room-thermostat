@@ -1,8 +1,8 @@
-"""Constants for Room Thermostat."""
+"""Constants for Honeywell TCC seasons."""
 
 from homeassistant.const import Platform
 
-DOMAIN = "room_thermostat"
+DOMAIN = "honeywell_tcc_seasons"
 PLATFORMS = [
     Platform.CALENDAR,
     Platform.NUMBER,

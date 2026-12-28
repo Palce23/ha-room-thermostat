@@ -1,4 +1,4 @@
-"""Room Thermostat: per-room schedule, holiday and off for existing thermostats."""
+"""Honeywell TCC seasons: per-room schedule, holiday and off for existing thermostats."""
 
 from __future__ import annotations
 
@@ -11,11 +11,11 @@ from .account import CannotConnect, InvalidAuth, async_start_evohome
 from .const import PLATFORMS
 from .controller import House
 
-type RoomThermostatConfigEntry = ConfigEntry[House]
+type SeasonsConfigEntry = ConfigEntry[House]
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: RoomThermostatConfigEntry
+    hass: HomeAssistant, entry: SeasonsConfigEntry
 ) -> bool:
     """Set up the house and its rooms."""
     if username := entry.data.get(CONF_USERNAME):
@@ -36,19 +36,19 @@ async def async_setup_entry(
     return True
 
 
-async def _async_reload(hass: HomeAssistant, entry: RoomThermostatConfigEntry) -> None:
+async def _async_reload(hass: HomeAssistant, entry: SeasonsConfigEntry) -> None:
     await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(
-    hass: HomeAssistant, entry: RoomThermostatConfigEntry
+    hass: HomeAssistant, entry: SeasonsConfigEntry
 ) -> bool:
     """Unload the house."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
 async def async_remove_entry(
-    hass: HomeAssistant, entry: RoomThermostatConfigEntry
+    hass: HomeAssistant, entry: SeasonsConfigEntry
 ) -> None:
     """Delete saved settings when the integration is removed."""
     await House(hass, entry).async_remove()

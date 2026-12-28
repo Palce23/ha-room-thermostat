@@ -12,7 +12,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.room_thermostat.const import DOMAIN
+from custom_components.honeywell_tcc_seasons.const import DOMAIN
 
 LOGIN = {"username": "someone@example.com", "password": "secret-pw"}
 
@@ -131,8 +131,8 @@ async def test_restart(hass, cloud):
     entry = (await finish(hass, await europe(hass), thermostats=["climate.kitchen"]))["result"]
     await hass.config_entries.async_unload(entry.entry_id)
     hass.config.components.remove("evohome")
-    path = "custom_components.room_thermostat.account.async_check_evohome"
-    from custom_components.room_thermostat.account import CannotConnect, InvalidAuth
+    path = "custom_components.honeywell_tcc_seasons.account.async_check_evohome"
+    from custom_components.honeywell_tcc_seasons.account import CannotConnect, InvalidAuth
 
     with patch(path, side_effect=CannotConnect("down")):
         await hass.config_entries.async_setup(entry.entry_id)
@@ -169,7 +169,7 @@ async def test_us(hass):
     with (
         patch(check, return_value=True),
         patch("homeassistant.components.honeywell.async_setup_entry", return_value=True),
-        patch("custom_components.room_thermostat.config_flow.async_wait_for_thermostats"),
+        patch("custom_components.honeywell_tcc_seasons.config_flow.async_wait_for_thermostats"),
     ):
         result = await finish(hass, flow, **LOGIN)
     assert result["type"] is FlowResultType.CREATE_ENTRY

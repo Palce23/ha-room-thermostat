@@ -21,7 +21,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from . import RoomThermostatConfigEntry
+from . import SeasonsConfigEntry
 from .const import CALENDARS
 from .controller import Room
 from .entity import RoomEntity
@@ -29,7 +29,7 @@ from .entity import RoomEntity
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: RoomThermostatConfigEntry,
+    entry: SeasonsConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up calendars."""

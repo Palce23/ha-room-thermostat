@@ -80,7 +80,7 @@ LOGIN_SCHEMA = vol.Schema(
 )
 
 
-class RoomThermostatConfigFlow(ConfigFlow, domain=DOMAIN):
+class SeasonsConfigFlow(ConfigFlow, domain=DOMAIN):
     """Set up the house."""
 
     VERSION = 1
@@ -163,7 +163,7 @@ class RoomThermostatConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None or not found:
             chosen = (user_input or {}).get(CONF_THERMOSTATS, [])
             return self.async_create_entry(
-                title="Room Thermostat",
+                title="Honeywell TCC seasons",
                 data=self._data,
                 subentries=[
                     ConfigSubentryData(

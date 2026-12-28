@@ -1,4 +1,4 @@
-"""Tests for Room Thermostat, with simulated thermostats."""
+"""Tests for Honeywell TCC seasons, with simulated thermostats."""
 
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -14,8 +14,8 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 
-from custom_components.room_thermostat.const import DOMAIN
-from custom_components.room_thermostat.controller import temperature_from_title
+from custom_components.honeywell_tcc_seasons.const import DOMAIN
+from custom_components.honeywell_tcc_seasons.controller import temperature_from_title
 
 T = "climate.bed"
 ROME = ZoneInfo("Europe/Rome")

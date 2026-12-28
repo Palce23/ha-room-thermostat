@@ -11,7 +11,7 @@ from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from homeassistant.util import dt as dt_util
 
-from custom_components.room_thermostat.week import (
+from custom_components.honeywell_tcc_seasons.week import (
     build_week,
     fill_calendar,
     from_honeywell,
@@ -25,7 +25,7 @@ FLAT = [["00:00", 16.0]]
 
 @pytest.fixture(autouse=True)
 def clean_backup(hass):
-    path = Path(hass.config.path("room_thermostat_backup"))
+    path = Path(hass.config.path("honeywell_tcc_seasons_backup"))
     shutil.rmtree(path, ignore_errors=True)
     yield path
     shutil.rmtree(path, ignore_errors=True)

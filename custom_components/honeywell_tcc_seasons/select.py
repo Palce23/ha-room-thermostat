@@ -6,7 +6,7 @@ from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import RoomThermostatConfigEntry
+from . import SeasonsConfigEntry
 from .const import MODES, SEASONS, WINTER
 from .controller import House, Room
 from .entity import RoomEntity
@@ -14,7 +14,7 @@ from .entity import RoomEntity
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: RoomThermostatConfigEntry,
+    entry: SeasonsConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up selects."""
