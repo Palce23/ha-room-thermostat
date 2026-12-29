@@ -6,8 +6,8 @@ The Total Connect Comfort International app holds only one schedule per room. If
 cools in summer, you have to retype every room's schedule at each change of season.
 
 This integration keeps **both a winter and a summer calendar** for every room in Home Assistant. When you change
-season, it writes the right one into your Honeywell account for all rooms. Each room also gets holiday dates and an
-Off mode.
+season, it writes the right one into your Honeywell account for all rooms. Each room also gets holiday dates, an
+Off mode, and a manual temperature until a time you choose.
 
 [Install guide](#install-guide) · [How it works](#how-it-works) · [Use](#use) · [Dashboard](#dashboard)
 
@@ -122,7 +122,8 @@ For Europe, this starts Home Assistant's own evohome integration for you. If you
 2. When you change **Season**, the matching week is uploaded to your Honeywell account for every room, and
    read back to check that it arrived. Editing the current calendar uploads it again after about a minute.
 3. The thermostats then follow it by themselves, also when Home Assistant is off.
-4. For **Holiday** and **Off**, Home Assistant holds a fixed temperature, then returns the room to the calendar.
+4. For **Manual**, **Holiday** and **Off**, Home Assistant holds a fixed temperature, then returns the room to the calendar.
+   The end of a Manual period is sent to Honeywell too, so it ends on time even if Home Assistant is off.
 
 | Honeywell service | What happens |
 |---|---|
@@ -163,7 +164,10 @@ work the same way all year; only the calendar, the target temperatures and the l
 
 Each room gets:
 
-- **Mode**: Schedule, Holiday or Off. Off wins over the holiday calendar.
+- **Mode**: Schedule, Manual, Holiday or Off. Manual and Off win over the holiday calendar.
+- **Manual**: holds the temperature you choose until the time you choose, instead of the calendar. Then the room goes
+  back to what it was doing before. A time that has already passed today means tomorrow. To end it early, choose
+  Schedule. In automations, use the action *Set manual temperature*.
 - **Winter schedule** and **Summer schedule**: open Calendar in the sidebar and add events for the hours you
   want comfort temperature. Use *Repeat > Weekly* and pick the days. If the whole title is a number, such as
   `21.5`, that block uses that temperature. An empty calendar means the economy temperature all day.
@@ -186,12 +190,17 @@ is summer, grey is Off.
 | Size | Shows |
 |---|---|
 | Small | Room, mode, current and set temperature |
-| Medium | The same, plus Schedule / Holiday / Off buttons, a Season icon (orange flame in winter, blue snowflake in summer) and when the current period ends |
+| Medium | The same, plus Schedule / Manual / Holiday / Off buttons, a Season icon (orange flame in winter, blue snowflake in summer) and when the current period ends |
 | Large | The same, plus the week's calendar and whether it reached Honeywell |
 
 ![Small, medium and large cards in winter](images/winter.png)
 
 ![The same cards in summer](images/summer.png)
+
+**Manual** turns the row of buttons into the temperature and end time. Set them and select the tick, or the cross to
+cancel.
+
+![Choosing a manual temperature](images/manual.png)
 
 To add one: open a dashboard > **Edit** > **Add card** > **Honeywell TCC seasons**. Choose the room (its *Mode*
 entity) and the size. If the card is not in the list after an update, reload the page or restart the app.

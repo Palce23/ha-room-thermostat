@@ -249,3 +249,17 @@ def test_a_different_temperature_for_each_period():
         )
     week = build_week(calendar, date(2026, 1, 12), 20, 17)
     assert week == [[["00:00", 24.0], ["10:00", 18.0], ["12:00", 24.0], ["18:00", 16.0]]] * 7
+
+
+async def test_manual_with_a_calendar_in_honeywell(hass, cloud, kitchen, freezer):  # noqa: F811
+    """Honeywell gets the end time, and follows its calendar again afterwards."""
+    end = dt_util.now() + timedelta(hours=1)
+    cloud.puts.clear()
+    await hass.services.async_call("honeywell_tcc_seasons", "set_manual", {"entity_id": "select.kitchen_mode", "temperature": 23, "until": end.strftime("%H:%M")}, blocking=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    (body,) = [body for url, body in cloud.puts if "3432578/heatSetpoint" in url]
+    assert body["setpointMode"] == "TemporaryOverride" and body["heatSetpointValue"] == 23
+    sent = dt_util.parse_datetime(body["timeUntil"])
+    assert abs(sent - end.replace(second=0, microsecond=0)) < timedelta(seconds=2)
+    await tick(hass, freezer, 61)
+    assert hass.states.get("select.kitchen_mode").state == "Schedule"

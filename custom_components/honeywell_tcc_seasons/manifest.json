@@ -12,5 +12,5 @@
   "loggers": ["ical"],
   "requirements": ["ical>=9.0.0"],
   "single_config_entry": true,
-  "version": "1.5.2"
+  "version": "1.6.0"
 }

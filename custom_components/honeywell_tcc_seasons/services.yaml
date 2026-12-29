@@ -1,0 +1,20 @@
+set_manual:
+  target:
+    entity:
+      integration: honeywell_tcc_seasons
+      domain: select
+  fields:
+    temperature:
+      required: true
+      example: 21.5
+      selector:
+        number:
+          min: 5
+          max: 35
+          step: 0.5
+          unit_of_measurement: "°C"
+    until:
+      required: true
+      example: "18:00"
+      selector:
+        time:

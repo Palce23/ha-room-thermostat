@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 import logging
 import re
 from typing import Any
@@ -35,6 +35,7 @@ from .const import (
     DEFAULT_TEMPS,
     DOMAIN,
     HOLIDAY,
+    MANUAL,
     MAX_TEMP,
     MIN_TEMP,
     OFF,
@@ -193,6 +194,13 @@ class Room:
         return self._data["mode"]
 
     @property
+    def manual_until(self) -> datetime | None:
+        """Return when the manual temperature ends."""
+        if self.mode != MANUAL or not (manual := self._data.get("manual")):
+            return None
+        return dt_util.parse_datetime(manual["until"])
+
+    @property
     def undo_manual(self) -> bool:
         """Return whether manual changes are put back."""
         return self._data["undo_manual"]
@@ -207,6 +215,35 @@ class Room:
         self._data[key] = value
         await self.house.async_save()
         await self.async_update()
+
+    async def async_set_manual(
+        self, temperature: float, until: time | timedelta
+    ) -> None:
+        """Hold a temperature until a time of day, whatever the calendar says."""
+        now = dt_util.now()
+        if isinstance(until, timedelta):
+            end = dt_util.as_local(dt_util.utcnow() + until).replace(second=0, microsecond=0)
+        else:
+            end = datetime.combine(now.date(), until, now.tzinfo)
+            if end <= now:
+                end = datetime.combine(now.date() + timedelta(days=1), until, now.tzinfo)
+        # Afterwards the room goes back to what it was doing before.
+        then = self._data["manual"]["then"] if self.mode == MANUAL else self.mode
+        self._data["manual"] = {
+            "temperature": round(temperature * 2) / 2,
+            "until": dt_util.as_utc(end).isoformat(),
+            "then": then,
+        }
+        await self.async_set("mode", MANUAL)
+
+    async def _async_end_manual(self) -> None:
+        """Go back to the earlier mode once the manual time is over."""
+        if self.mode != MANUAL:
+            return
+        until = self.manual_until
+        if until is None or dt_util.utcnow() >= until:
+            self._data["mode"] = (self._data.get("manual") or {}).get("then", SCHEDULE)
+            await self.house.async_save()
 
     async def async_set_temp(self, key: str, value: float) -> None:
         """Change one of the temperatures."""
@@ -282,6 +319,10 @@ class Room:
                 block = (event.uid, str(event.start))
             else:
                 wanted = self.temps[f"{season}_economy"]
+        elif mode == MANUAL:
+            manual = self._data["manual"]
+            block = manual["until"]
+            wanted = manual["temperature"]
         else:
             wanted = self.temps[f"{season}_{mode.lower()}"]
         return (season, mode, block, wanted), mode, wanted
@@ -289,6 +330,7 @@ class Room:
     async def async_update(self, check: bool = False) -> None:
         """Work out the plan and apply it if it changed."""
         async with self._lock:
+            await self._async_end_manual()
             # The calendar is sent even while the room is off, ready for later.
             control = await self.honeywell.async_sync()
             plan, self.effective_mode, self.wanted = await self._async_plan()
@@ -375,7 +417,14 @@ class Room:
         entity = er.async_get(self.hass).async_get(self.thermostat)
         if entity and entity.platform == "evohome":
             # A plain temperature change would end at the next scheduled change.
-            await self._async_call("evohome", "set_zone_override", setpoint=wanted)
+            timed = {}
+            if until := self.manual_until:
+                # Honeywell ends it too, in case Home Assistant is off by then.
+                left = int((until - dt_util.utcnow()).total_seconds())
+                timed["duration"] = {"seconds": max(left, 1)}
+            await self._async_call(
+                "evohome", "set_zone_override", setpoint=wanted, **timed
+            )
             return
         state = self.hass.states.get(self.thermostat)
         attributes = state.attributes if state else {}

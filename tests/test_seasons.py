@@ -276,3 +276,81 @@ async def test_setup_screens(rig, hass_client):
 @pytest.mark.parametrize(("title", "wanted"), [("21", 21), ("21,5 °C", 21.5), ("7am wake up", None), ("50", None), (None, None)])
 def test_temperature_from_title(title, wanted):
     assert temperature_from_title(title) == wanted
+
+
+async def manual(rig, temperature, until):
+    await rig.call("honeywell_tcc_seasons", "set_manual", "select.bedroom_mode", temperature=temperature, until=until)
+
+
+async def test_manual_replaces_the_calendar_until_its_time(rig):
+    await rig.start()
+    await rig.event("winter_schedule", "22", f"{WED} 11:00:00", f"{WED} 13:00:00")
+    await manual(rig, 18.5, "12:00")
+    assert rig.last == 18.5
+    assert rig.hass.states.get("select.bedroom_mode").state == "Manual"
+    until = rig.hass.states.get("sensor.bedroom_planned_temperature").attributes["manual_until"]
+    assert until.astimezone(ROME).strftime("%d %H:%M") == "14 12:00"
+    await rig.at(f"{WED} 11:30")
+    assert rig.last == 18.5
+    await rig.at(f"{WED} 12:00")
+    assert rig.last == 22
+    assert rig.hass.states.get("select.bedroom_mode").state == "Schedule"
+
+
+async def test_manual_goes_back_to_off_and_can_be_tomorrow(rig):
+    await rig.start()
+    await rig.mode("Off")
+    await manual(rig, 21, "09:00")  # 09:00 has passed today
+    await manual(rig, 20, "09:00")
+    await rig.at(f"{WED} 23:00")
+    assert rig.last == 20
+    await rig.at("2026-01-15 09:00")
+    assert rig.last == 5
+    assert rig.hass.states.get("select.bedroom_mode").state == "Off"
+
+
+async def test_manual_can_be_ended_early_and_wins_over_a_holiday(rig):
+    await rig.start()
+    await rig.event("holidays", "Away", WED, "2026-01-16")
+    assert rig.last == 12
+    await manual(rig, 21, "18:00")
+    assert rig.last == 21
+    await rig.mode("Schedule")
+    assert rig.last == 12
+
+
+async def test_manual_from_the_mode_list(rig):
+    """Without details it keeps the present temperature for two hours."""
+    await rig.start()
+    await rig.mode("Manual")
+    assert rig.last == 16
+    await rig.at(f"{WED} 11:59")
+    assert rig.hass.states.get("select.bedroom_mode").state == "Manual"
+    await rig.at(f"{WED} 12:00")
+    assert rig.hass.states.get("select.bedroom_mode").state == "Schedule"
+
+
+async def test_manual_that_ended_while_home_assistant_was_off(rig):
+    await rig.start()
+    await manual(rig, 21, "11:00")
+    assert await rig.hass.config_entries.async_unload(rig.entry.entry_id)
+    rig.freezer.move_to(rig._time(f"{WED} 15:00"))
+    assert await rig.hass.config_entries.async_setup(rig.entry.entry_id)
+    await rig.hass.async_block_till_done(wait_background_tasks=True)
+    assert rig.last == 16
+
+
+async def test_manual_end_is_sent_to_honeywell(rig):
+    await rig.start(platform="evohome")
+    await manual(rig, 21, "11:30")
+    service, data = rig.calls[-1]
+    assert service == "set_zone_override" and data["setpoint"] == 21
+    assert data["duration"] == {"seconds": 5400}
+    await rig.mode("Off")
+    assert "duration" not in rig.calls[-1][1]
+
+
+async def test_manual_is_not_for_the_season(rig):
+    await rig.start()
+    with pytest.raises(HomeAssistantError):
+        await rig.call("honeywell_tcc_seasons", "set_manual", "select.house_season", temperature=20, until="12:00")

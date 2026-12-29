@@ -83,5 +83,21 @@
         "existing": "Already in Home Assistant (including Lyric)"
       }
     }
+  },
+  "services": {
+    "set_manual": {
+      "name": "Set manual temperature",
+      "description": "Holds a temperature in a room until a time of day. It replaces the calendar until then.",
+      "fields": {
+        "temperature": {
+          "name": "Temperature",
+          "description": "The temperature to hold."
+        },
+        "until": {
+          "name": "Until",
+          "description": "When it ends. A time that has already passed today means tomorrow."
+        }
+      }
+    }
   }
 }

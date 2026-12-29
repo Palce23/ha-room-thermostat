@@ -56,6 +56,7 @@ class PlannedTemperature(RoomEntity, SensorEntity):
 
         return {
             "active_mode": self.room.effective_mode,
+            "manual_until": self.room.manual_until,
             "season": season,
             "comfort": self.room.temps[f"{key}_comfort"],
             "economy": self.room.temps[f"{key}_economy"],

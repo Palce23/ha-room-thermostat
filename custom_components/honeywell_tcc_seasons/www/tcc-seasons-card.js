@@ -4,6 +4,7 @@ const DAY_MS = 86400000;
 const SIZES = ["small", "medium", "large"];
 const MODES = [
   ["Schedule", "mdi:calendar-clock"],
+  ["Manual", "mdi:hand-back-right"],
   ["Holiday", "mdi:bag-suitcase"],
   ["Off", "mdi:power"],
 ];
@@ -11,7 +12,7 @@ const TITLE_TEMP = /^\s*(\d{1,2}(?:[.,]\d+)?)\s*°?\s*c?\s*$/i;
 
 const STYLE = `
   :host { display: block; height: 100%; }
-  ha-card { height: 100%; box-sizing: border-box; padding: 12px; overflow: hidden;
+  ha-card { container-type: inline-size; height: 100%; box-sizing: border-box; padding: 12px; overflow: hidden;
     display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
     --house: var(--deep-orange-color, #ff6f22); --season: var(--house); }
   ha-card.summer { --house: var(--blue-color, #2196f3); }
@@ -30,11 +31,30 @@ const STYLE = `
   .now { font-size: 24px; line-height: 28px; }
   .small .top { flex-wrap: wrap; gap: 8px 10px; height: 100%; align-content: space-between; }
   .small .temps { flex: 1 0 100%; display: flex; justify-content: space-between; align-items: baseline; }
-  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .medium .modes { grid-template-columns: repeat(3, 1fr) 40px; }
-  .modes button { height: 40px; display: flex; align-items: center; justify-content: center; gap: 6px;
-    font-size: 13px; border-radius: 10px; --mdc-icon-size: 18px;
+  .modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .medium .modes { grid-template-columns: repeat(4, 1fr) 40px; }
+  .modes button { height: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 11px; line-height: 14px; border-radius: 10px; --mdc-icon-size: 18px;
     background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
+  /* The manual controls take the place of the buttons. */
+  .edit { height: 40px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .edit button { flex: none; width: 38px; height: 40px; display: grid; place-items: center; border-radius: 10px;
+    --mdc-icon-size: 20px; background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
+  .edit .save { background: color-mix(in srgb, var(--house) 24%, transparent); }
+  .edit .save ha-icon { color: var(--house); }
+  .edit output { flex: none; min-width: 48px; text-align: center; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .edit label { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px;
+    font-size: 12px; color: var(--secondary-text-color); }
+  .edit input { font: inherit; font-size: 16px; height: 40px; box-sizing: border-box; min-width: 0; padding: 0 8px;
+    border: 0; border-radius: 10px; color: var(--primary-text-color); color-scheme: light dark;
+    background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
+  .edit input::-webkit-calendar-picker-indicator { display: none; }
+  /* Leave room for AM and PM on narrow phones. */
+  @container (max-width: 345px) {
+    .edit { gap: 4px; }
+    .edit label span { display: none; }
+    .edit input { padding: 0 4px; }
+  }
   .modes button[aria-pressed="true"] { font-weight: 500;
     background: color-mix(in srgb, var(--season) 24%, transparent); }
   .modes button[aria-pressed="true"] ha-icon { color: var(--season); }
@@ -71,6 +91,7 @@ const el = (tag, props = {}, ...children) => {
 const icon = (name) => el("ha-icon", { icon: name });
 const seasonIcon = (season) => (season === "Summer" ? "mdi:snowflake" : "mdi:fire");
 const pad = (n) => String(n).padStart(2, "0");
+const clockOf = (date) => `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 const midnight = (offset = 0) => {
   const day = new Date();
   return new Date(day.getFullYear(), day.getMonth(), day.getDate() + offset);
@@ -80,12 +101,13 @@ class TccSeasonsCard extends HTMLElement {
   setConfig(config) {
     if (config.size && !SIZES.includes(config.size)) throw new Error("size must be small, medium or large");
     this._config = { size: "medium", ...config };
-    this._key = this._loaded = undefined;
+    this._key = this._loaded = this._edit = undefined;
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
   }
 
   set hass(hass) {
     this._hass = hass;
+    if (this._edit) return; // Redrawing would interrupt typing.
     const found = this._find();
     const minute = Math.floor(Date.now() / 60000);
     const key = found && [
@@ -127,7 +149,7 @@ class TccSeasonsCard extends HTMLElement {
         end: new Date(e.end.dateTime ?? `${e.end.date}T00:00`),
         title: TITLE_TEMP.exec(e.summary ?? ""),
       }));
-      this._render(this._find());
+      if (!this._edit) this._render(this._find());
     } catch (err) {
       this._loaded = undefined;
     }
@@ -145,11 +167,54 @@ class TccSeasonsCard extends HTMLElement {
   _nextChange() {
     const now = Date.now();
     const edges = (this._events ?? []).flatMap((e) => [e.start, e.end]).filter((d) => d > now);
-    if (!edges.length) return undefined;
-    const next = new Date(Math.min(...edges));
-    const clock = `${pad(next.getHours())}:${pad(next.getMinutes())}`;
-    return next < midnight(1) ? clock
-      : `${next.toLocaleDateString(this._hass.locale?.language, { weekday: "short" })} ${clock}`;
+    return edges.length ? new Date(Math.min(...edges)) : undefined;
+  }
+
+  _when(date) {
+    return date < midnight(1) ? clockOf(date)
+      : `${date.toLocaleDateString(this._hass.locale?.language, { weekday: "short" })} ${clockOf(date)}`;
+  }
+
+  _startEdit(target, active, manualUntil) {
+    const now = Date.now();
+    const next = active === "Schedule" ? this._nextChange() : undefined;
+    /* Suggest the next change in the calendar, or else two hours. */
+    const useful = next && next - now > 1800000 && next - now < DAY_MS;
+    const end = manualUntil ?? (useful ? next : new Date(Math.ceil((now + 7200000) / 600000) * 600000));
+    const temperature = Number.isFinite(Number(target)) && target != null ? Number(target) : 20;
+    this._edit = { temperature: Math.round(temperature * 2) / 2, until: clockOf(end) };
+    this._render(this._find());
+  }
+
+  _stopEdit() {
+    this._edit = undefined;
+    this._render(this._find());
+  }
+
+  _editor(found) {
+    const edit = this._edit;
+    const output = el("output", { "aria-live": "polite" }, this._temp(edit.temperature));
+    const step = (by) => () => {
+      edit.temperature = Math.min(35, Math.max(5, edit.temperature + by));
+      output.textContent = this._temp(edit.temperature);
+    };
+    const input = el("input", { type: "time", value: edit.until, required: "", "aria-label": "Until" });
+    const save = async () => {
+      if (!input.reportValidity()) return;
+      try {
+        await this._hass.callService(DOMAIN, "set_manual",
+          { entity_id: found.mode, temperature: edit.temperature, until: input.value });
+        this._stopEdit();
+      } catch (err) {
+        /* Home Assistant shows the reason; keep the controls open. */
+      }
+    };
+    return el("div", { class: "edit", role: "group", "aria-label": "Manual temperature" },
+      el("button", { "aria-label": "Lower", onclick: step(-0.5) }, icon("mdi:minus")), output,
+      el("button", { "aria-label": "Higher", onclick: step(0.5) }, icon("mdi:plus")),
+      el("label", {}, el("span", {}, "until"), input),
+      el("button", { "aria-label": "Cancel", onclick: () => this._stopEdit() }, icon("mdi:close")),
+      el("button", { class: "save", "aria-label": "Start manual", onclick: save }, icon("mdi:check")));
   }
 
   _render(found) {
@@ -170,13 +235,16 @@ class TccSeasonsCard extends HTMLElement {
     const reachable = thermostat && !["unavailable", "unknown"].includes(thermostat.state);
     const device = devices[entities[found.mode].device_id];
     const name = this._config.name ?? device?.name_by_user ?? device?.name ?? "";
-    const until = active === "Schedule" && size !== "small" ? this._nextChange() : undefined;
+    const manualUntil = active === "Manual" && planned.attributes.manual_until
+      ? new Date(planned.attributes.manual_until) : undefined;
+    const until = size === "small" ? undefined : manualUntil ?? (active === "Schedule" ? this._nextChange() : undefined);
     const target = reachable ? thermostat.attributes.temperature : planned.state;
 
     let sub = active === "Schedule" ? season : active;
-    if (until) sub += ` · until ${until}`;
+    if (until) sub += ` · until ${this._when(until)}`;
     if (!reachable) sub = "Thermostat offline";
     const symbol = active === "Off" ? "mdi:power" : active === "Holiday" ? "mdi:bag-suitcase"
+      : active === "Manual" ? "mdi:hand-back-right"
       : seasonIcon(season);
 
     const card = el("ha-card", { class: `${size} ${season.toLowerCase()} ${active === "Off" ? "off" : ""}` },
@@ -187,11 +255,14 @@ class TccSeasonsCard extends HTMLElement {
           el("div", { class: "now" }, this._temp(reachable ? thermostat.attributes.current_temperature : undefined)),
           el("div", { class: "sub" }, `${reachable ? "Set to" : "Planned"} ${this._temp(target)}`))));
 
-    if (size !== "small") {
+    if (size !== "small" && this._edit) {
+      card.append(this._editor(found));
+    } else if (size !== "small") {
       card.append(el("div", { class: "modes", role: "group", "aria-label": "Mode" },
         ...MODES.map(([option, symbolName]) => el("button", {
           "aria-pressed": String(option === mode),
-          onclick: () => this._hass.callService("select", "select_option", { entity_id: found.mode, option }),
+          onclick: () => option === "Manual" ? this._startEdit(target, active, manualUntil)
+            : this._hass.callService("select", "select_option", { entity_id: found.mode, option }),
         }, icon(symbolName), option)),
         size === "medium" ? el("button", {
           class: "season",
